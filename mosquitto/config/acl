@@ -1,0 +1,19 @@
+# Permissões por usuário. Os usuários e senhas ficam em "passwd"
+# (gerado por criar-usuarios.ps1 / criar-usuarios.sh).
+
+# Backend: lê leituras e status; publica configuração, ack e limpa status retido.
+user silosguard-backend
+topic read silosguard/+/readings
+topic read silosguard/+/status
+topic write silosguard/+/config
+topic write silosguard/+/ack
+topic write silosguard/+/status
+
+# Placas (conta compartilhada; cada placa ainda se identifica no backend
+# pelo deviceKey + token enviados na leitura):
+# publicam leituras e status; leem configuração e ack.
+user silosguard-device
+topic write silosguard/+/readings
+topic write silosguard/+/status
+topic read silosguard/+/config
+topic read silosguard/+/ack

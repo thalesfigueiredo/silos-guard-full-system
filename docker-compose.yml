@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: silos-guard-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: silos_guard
+      POSTGRES_USER: silos_guard
+      POSTGRES_PASSWORD: silos_guard_dev_password
+      TZ: UTC
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - silos_guard_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U silos_guard -d silos_guard"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Cria mosquitto/config/passwd na primeira subida (se ainda não existir).
+  # Senhas: MQTT_BACKEND_PASSWORD e MQTT_DEVICE_PASSWORD (padrões de desenvolvimento abaixo).
+  mosquitto-init:
+    image: eclipse-mosquitto:2
+    container_name: silos-guard-mosquitto-init
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        [ -f /mosquitto/config/passwd ] ||
+        ( mosquitto_passwd -b -c /mosquitto/config/passwd silosguard-backend "$${MQTT_BACKEND_PASSWORD}" &&
+          mosquitto_passwd -b /mosquitto/config/passwd silosguard-device "$${MQTT_DEVICE_PASSWORD}" )
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:-silosguard-backend-dev}
+      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD:-silosguard-device-dev}
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: silos-guard-mosquitto
+    restart: unless-stopped
+    depends_on:
+      mosquitto-init:
+        condition: service_completed_successfully
+
+    ports:
+      - "1883:1883"
+
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - silos_guard_mosquitto_data:/mosquitto/data
+
+volumes:
+  silos_guard_postgres_data:
+  silos_guard_mosquitto_data:
